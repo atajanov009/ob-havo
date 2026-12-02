@@ -1,0 +1,426 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OB-HAVO UZ</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#06172e,#075985,#0284c7);
+  color: white;
+  min-height: 100vh;
+  padding: 25px 15px;
+}
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+header h1 {
+  font-size: 35px;
+  margin-bottom: 8px;
+}
+
+header p {
+  color: #cceeff;
+}
+
+.search-box {
+  display: flex;
+  gap: 10px;
+  margin: 25px 0 12px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border-radius: 12px;
+  border: none;
+  outline: none;
+  font-size: 16px;
+}
+
+button {
+  padding: 14px 20px;
+  border: none;
+  border-radius: 12px;
+  background: #00d4ff;
+  color: #06213c;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #7eeaff;
+}
+
+#results {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.result-button {
+  text-align: left;
+  background: rgba(255,255,255,.15);
+  color: white;
+  border: 1px solid rgba(255,255,255,.2);
+}
+
+.result-button:hover {
+  background: rgba(255,255,255,.3);
+}
+
+.card {
+  background: rgba(255,255,255,.13);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 20px;
+  padding: 25px;
+  margin-top: 20px;
+  text-align: center;
+}
+
+.location {
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.icon {
+  font-size: 65px;
+  margin: 10px;
+}
+
+.temperature {
+  font-size: 65px;
+  font-weight: bold;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(2,1fr);
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.detail {
+  background: rgba(255,255,255,.12);
+  padding: 17px;
+  border-radius: 13px;
+}
+
+.detail h3 {
+  margin-top: 8px;
+}
+
+h2.section-title {
+  margin: 30px 0 15px;
+}
+
+.forecast {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(130px,1fr));
+  gap: 12px;
+}
+
+.day {
+  background: rgba(255,255,255,.13);
+  border-radius: 15px;
+  padding: 15px 8px;
+  text-align: center;
+}
+
+.day .icon {
+  font-size: 35px;
+}
+
+.day p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+#status {
+  text-align: center;
+  margin: 20px 0;
+  color: #d5f3ff;
+}
+
+.refresh {
+  display: block;
+  margin: 20px auto;
+}
+
+@media(max-width:500px) {
+  .search-box {
+    flex-direction: column;
+  }
+  header h1 {
+    font-size: 28px;
+  }
+  .temperature {
+    font-size: 52px;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <h1>🌤 OB-HAVO UZ</h1>
+  <p>Dunyoning istalgan shahridagi ob-havo</p>
+</header>
+
+<div class="search-box">
+  <input
+    id="searchInput"
+    type="search"
+    placeholder="Shahar yoki davlat nomini yozing..."
+    onkeydown="if(event.key==='Enter') searchCity()"
+  >
+  <button onclick="searchCity()">🔍 Qidirish</button>
+</div>
+
+<div id="results"></div>
+
+<div class="card">
+  <div class="location" id="location">Gurlan, Uzbekistan</div>
+  <div class="icon" id="icon">🌤️</div>
+  <div class="temperature" id="temp">--°C</div>
+  <h3 id="description">Ob-havo yuklanmoqda...</h3>
+  <p id="localTime" style="margin-top:12px">Mahalliy vaqt: --</p>
+
+  <div class="details">
+    <div class="detail">
+      🌡 His qilinadi
+      <h3 id="feels">--°C</h3>
+    </div>
+
+    <div class="detail">
+      💧 Namlik
+      <h3 id="humidity">--%</h3>
+    </div>
+
+    <div class="detail">
+      💨 Shamol
+      <h3 id="wind">-- km/soat</h3>
+    </div>
+
+    <div class="detail">
+      🌡 Bugungi max/min
+      <h3 id="highlow">-- / --°C</h3>
+    </div>
+  </div>
+</div>
+
+<h2 class="section-title">📅 7 kunlik ob-havo</h2>
+<div class="forecast" id="forecast"></div>
+
+<p id="status">Ma'lumot yuklanmoqda...</p>
+
+<button class="refresh" onclick="loadWeather()">
+  🔄 Ob-havoni yangilash
+</button>
+
+</div>
+
+<script>
+let selectedCity = {
+  name: "Gurlan",
+  country: "Uzbekistan",
+  latitude: 41.843,
+  longitude: 60.391
+};
+
+function weatherInfo(code) {
+  if (code === 0) return ["☀️","Ochiq havo"];
+  if (code <= 2) return ["🌤️","Qisman bulutli"];
+  if (code === 3) return ["☁️","Bulutli"];
+  if (code <= 48) return ["🌫️","Tuman"];
+  if (code <= 57) return ["🌧️","Mayda yomg'ir"];
+  if (code <= 67) return ["🌧️","Yomg'ir"];
+  if (code <= 77) return ["❄️","Qor"];
+  if (code <= 82) return ["🌦️","Jala"];
+  if (code <= 86) return ["🌨️","Qor yog'ishi"];
+  return ["⛈️","Momaqaldiroq"];
+}
+
+// SHAHAR QIDIRISH
+async function searchCity() {
+  const input = document.getElementById("searchInput");
+  const results = document.getElementById("results");
+  const query = input.value.trim();
+
+  if (!query) {
+    results.textContent = "Shahar yoki davlat nomini kiriting!";
+    return;
+  }
+
+  results.textContent = "🔎 Qidirilmoqda...";
+
+  try {
+    const url =
+      "https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(query) +
+      "&count=15&language=en&format=json";
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Qidiruv xatosi");
+
+    const data = await response.json();
+    results.innerHTML = "";
+
+    if (!data.results || data.results.length === 0) {
+      results.textContent = "Bu nom bo'yicha joy topilmadi.";
+      return;
+    }
+
+    data.results.forEach(city => {
+      const button = document.createElement("button");
+      button.className = "result-button";
+
+      button.textContent =
+        "📍 " + city.name +
+        (city.admin1 ? ", " + city.admin1 : "") +
+        ", " + (city.country || "");
+
+      button.onclick = () => {
+        selectedCity = {
+          name: city.name,
+          country: city.country || "",
+          latitude: city.latitude,
+          longitude: city.longitude
+        };
+
+        results.innerHTML = "";
+        input.value = "";
+        loadWeather();
+      };
+
+      results.appendChild(button);
+    });
+
+  } catch (error) {
+    results.textContent =
+      "Qidiruv ishlamadi. Internet aloqasini tekshiring.";
+    console.error(error);
+  }
+}
+
+// OB-HAVO MA'LUMOTLARI
+async function loadWeather() {
+  const status = document.getElementById("status");
+  status.textContent = "Ob-havo yuklanmoqda...";
+
+  try {
+    const url =
+      "https://api.open-meteo.com/v1/forecast?" +
+      "latitude=" + selectedCity.latitude +
+      "&longitude=" + selectedCity.longitude +
+      "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max" +
+      "&timezone=auto&forecast_days=7";
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Ob-havo yuklanmadi");
+
+    const data = await response.json();
+    const c = data.current;
+    const d = data.daily;
+    const info = weatherInfo(c.weather_code);
+
+    document.getElementById("location").textContent =
+      selectedCity.name + ", " + selectedCity.country;
+
+    document.getElementById("temp").textContent =
+      Math.round(c.temperature_2m) + "°C";
+
+    document.getElementById("icon").textContent = info[0];
+    document.getElementById("description").textContent = info[1];
+
+    document.getElementById("feels").textContent =
+      Math.round(c.apparent_temperature) + "°C";
+
+    document.getElementById("humidity").textContent =
+      c.relative_humidity_2m + "%";
+
+    document.getElementById("wind").textContent =
+      c.wind_speed_10m + " km/soat";
+
+    document.getElementById("highlow").textContent =
+      Math.round(d.temperature_2m_max[0]) + "° / " +
+      Math.round(d.temperature_2m_min[0]) + "°C";
+
+    const localDate = new Date(c.time);
+
+    document.getElementById("localTime").textContent =
+      "Mahalliy vaqt: " +
+      localDate.toLocaleString("uz-UZ", {
+        timeZone: data.timezone,
+        dateStyle: "medium",
+        timeStyle: "short"
+      });
+
+    // 7 KUNLIK PROGNOZ
+    let html = "";
+
+    for (let i = 0; i < d.time.length; i++) {
+      const dayInfo = weatherInfo(d.weather_code[i]);
+
+      const date = new Date(d.time[i] + "T12:00:00");
+
+      const dayName = date.toLocaleDateString("uz-UZ", {
+        weekday: "short",
+        day: "numeric",
+        month: "short"
+      });
+
+      html += `
+        <div class="day">
+          <b>${dayName}</b>
+          <div class="icon">${dayInfo[0]}</div>
+          <p>${dayInfo[1]}</p>
+          <b>
+            ${Math.round(d.temperature_2m_max[i])}° /
+            ${Math.round(d.temperature_2m_min[i])}°C
+          </b>
+          <p>🌧 Yog'in: ${d.precipitation_probability_max[i] ?? "--"}%</p>
+          <p>💨 ${Math.round(d.wind_speed_10m_max[i])} km/soat</p>
+        </div>
+      `;
+    }
+
+    document.getElementById("forecast").innerHTML = html;
+
+    status.textContent =
+      "✅ Ma'lumot yangilandi: " +
+      new Date().toLocaleTimeString("uz-UZ");
+
+  } catch (error) {
+    status.textContent =
+      "❌ Xatolik! Internetni tekshiring.";
+    console.error(error);
+  }
+}
+
+loadWeather();
+</script>
+
+</body>
+</html>
